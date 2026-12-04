@@ -2,9 +2,9 @@
 Contributors: dalibord
 Tags: unload assets, unload javascript, unload css, asset manager, dequeue
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.4.12
+Stable tag: 1.4.13
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -144,15 +144,16 @@ PHP 8.0 or higher. The plugin will not activate on PHP 7.x.
 
 == Changelog ==
 
+= 1.4.13 =
+* Changed: tested up to WordPress 7.2.
+* Improved: when many rules change in one go (import, switching a group on or off, AI Assets Scanner Sync / Push / Undo), the page cache is now cleared once at the end of the request instead of once per rule. Cache plugins that can only clear everything (WP Fastest Cache, Autoptimize, Breeze, Cloudflare) are cleared once per batch.
+* Fixed: the Cloudflare cache was never cleared after a rule change. Code Unloader now asks the official Cloudflare plugin to purge the zone (Cloudflare plugin 3.x and 4.x).
+* Fixed: saving a group that was already switched on re-created the rules you had deleted from it and cleared the whole page cache. A group's saved rules now come back only when you switch the group off and on again.
+* Fixed: with a persistent object cache, a group could keep showing its old name or on/off state after it was edited, switched or deleted.
+
 = 1.4.12 =
 * Changed: the AI Assets Scanner sidebar card now links to Dr. Speed: AI Assets Scanner on WordPress.org.
 * Changed: readme wording for the plugin directory search (unload assets, unload JS and CSS per page, page speed); "Tested up to" corrected to 7.1.
-
-= 1.4.11 =
-* Added: filter the Rules tab by URL. A new URL/Group switch sits at the top of the rules list; pick a URL to see only the rules stored for that page. The list opens on "All URLs".
-* Changed: the rules toolbar now filters by URL or by Group, one at a time, instead of by Group only.
-* Changed: tested WordPress compatibility updated to 7.1 and plugin version bumped to 1.4.11.
-* Changed: reworded the AI Assets Scanner sidebar card.
 
 
 For the complete release history, see `changelog.txt` in the plugin folder.

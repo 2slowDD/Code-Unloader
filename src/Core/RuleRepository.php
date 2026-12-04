@@ -621,12 +621,26 @@ class RuleRepository {
 		if ( empty( $update ) ) {
 			return false;
 		}
+
+		// 1.4.13: read the stored state first (from the DB, not the object cache) so the
+		// (de)activation below runs only when `enabled` really changes. Re-saving an
+		// already-enabled group used to re-run activate_group_items(), which re-created
+		// every snapshot rule the user had deleted from that group, and purged the
+		// whole page cache for nothing.
+		$was_enabled = null;
+		if ( isset( $update['enabled'] ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$stored      = $wpdb->get_var( $wpdb->prepare( "SELECT enabled FROM {$wpdb->prefix}cu_groups WHERE id = %d", $id ) );
+			$was_enabled = null === $stored ? null : ! empty( $stored );
+		}
+
 		$result = $wpdb->update( "{$wpdb->prefix}cu_groups", $update, [ 'id' => $id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		self::invalidate_caches();
+		wp_cache_delete( "cdunloader_group_{$id}" );
 
-		if ( $result !== false && isset( $data['enabled'] ) ) {
-			if ( ! empty( $data['enabled'] ) ) {
+		if ( $result !== false && isset( $update['enabled'] ) && ( ! empty( $update['enabled'] ) ) !== $was_enabled ) {
+			if ( ! empty( $update['enabled'] ) ) {
 				self::activate_group_items( $id );
 				$action = 'group_activate';
 			} else {
@@ -653,6 +667,7 @@ class RuleRepository {
 		self::delete_group_items( $id );
 		$result = (bool) $wpdb->delete( "{$wpdb->prefix}cu_groups", [ 'id' => $id ], [ '%d' ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		self::invalidate_caches();
+		wp_cache_delete( "cdunloader_group_{$id}" );
 		if ( $result ) {
 			// Group rules went inactive — purge 3rd-party page cache.
 			CachePurger::purge_all();
@@ -675,7 +690,8 @@ class RuleRepository {
 		global $wpdb;
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- static SQL, no user input, bulk admin maintenance.
-		$count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}cu_groups" );
+		$group_ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$wpdb->prefix}cu_groups" ) );
+		$count     = count( $group_ids );
 		if ( 0 === $count ) {
 			return 0;
 		}
@@ -690,6 +706,10 @@ class RuleRepository {
 
 		self::bump_snapshots_version();
 		self::invalidate_caches();
+		foreach ( $group_ids as $group_id ) {
+			wp_cache_delete( "cdunloader_group_{$group_id}" );
+			wp_cache_delete( "cdunloader_group_items_{$group_id}" );
+		}
 		// Wiping every group is a sitewide change — purge 3rd-party page cache.
 		CachePurger::purge_all();
 		return $count;

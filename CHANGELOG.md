@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.4.13 - 2026-12-04
+
+### Changed
+
+- **Cache purges are batched per request.** `CachePurger::purge_for_rule()`, `purge_url()` and `purge_all()` now queue work; `CachePurger::flush()` runs once on `shutdown`. Distinct exact URLs are purged once each; any wildcard / regex rule, any `purge_all()`, or more than `CachePurger::MAX_URL_PURGES` (50) URLs turns the batch into one full purge. Cache plugins without a per-URL purge (WP Fastest Cache, Autoptimize, Breeze, Cloudflare) run once per batch instead of once per URL. A request that writes N rules (import, group toggle, AI Assets Scanner Sync / Push / Undo through `RuleRepository::create_rule()` / `delete_rule()`) used to purge N times. `code_unloader_after_cache_purge` still fires once per queued rule, now after the batch purge.
+- Tested up to WordPress 7.2.
+
+### Fixed
+
+- **Cloudflare was never purged.** The official Cloudflare plugin reads `cloudflare_purge_everything_actions` once, while it loads (`cloudflare.loader.php`), so adding to the filter at purge time did nothing — and since Cloudflare plugin 4.14 its class is `Cloudflare\APO\WordPress\Hooks`, so the old `CF\WordPress\Hooks` check never matched either. `CachePurger` now calls `purgeCacheEverything()` on whichever of the two classes exists. This also removes a filter closure typed `array $actions`.
+- **Re-saving an enabled group re-created its deleted rules.** `RuleRepository::update_group()` ran `activate_group_items()` whenever `enabled` was truthy, so an "enable" on an already-enabled group brought back every snapshot rule deleted from it and purged the whole page cache. (De)activation, the audit-log entry and the purge now run only when the stored `enabled` value actually changes. Snapshots surviving Delete Rule is unchanged (group-rule decoupling design): they return on a real off → on toggle.
+- **Stale group rows in the object cache.** `get_group()` caches `cdunloader_group_{id}`, but nothing deleted that key. `update_group()`, `delete_group()` and `delete_all_groups()` now drop it (and `delete_all_groups()` the per-group item lists too).
+
+### Tests
+
+- `tests/cache-purger-batch-test.php` — drives purges through the registered `shutdown` callbacks: per-URL dedupe, one clear-everything purge per batch, wildcard / cap → one full purge, re-scheduling after a flush.
+- `tests/group-enable-transition-test.php` — every (stored, requested) `enabled` pair against an in-memory `$wpdb`, plus the group cache entry.
+- Both guards mutation-checked: removing the transition guard, the cache delete, the batching, the Cloudflare call or the once-per-batch placement turns the matching test red.
+
+---
+
 ## 1.4.12 - 2026-09-30
 
 ### Changed
