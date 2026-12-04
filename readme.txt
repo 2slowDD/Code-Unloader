@@ -150,6 +150,7 @@ PHP 8.0 or higher. The plugin will not activate on PHP 7.x.
 * Fixed: the Cloudflare cache was never cleared after a rule change. Code Unloader now asks the official Cloudflare plugin to purge the zone (Cloudflare plugin 3.x and 4.x).
 * Fixed: saving a group that was already switched on re-created the rules you had deleted from it and cleared the whole page cache. A group's saved rules now come back only when you switch the group off and on again.
 * Fixed: with a persistent object cache, a group could keep showing its old name or on/off state after it was edited, switched or deleted.
+* Fixed: the URL / Pattern, Handle and Date headers on the Rules tab now sort the list, ascending or descending. Before, they looked clickable but the list stayed newest first.
 
 = 1.4.12 =
 * Changed: the AI Assets Scanner sidebar card now links to Dr. Speed: AI Assets Scanner on WordPress.org.

@@ -200,6 +200,26 @@ class RulesListTable extends \WP_List_Table {
 		];
 	}
 
+	/**
+	 * Map sanitized request values to the sort for get_rules_filtered().
+	 *
+	 * Only the columns get_sortable_columns() offers are accepted; anything else,
+	 * or no sort at all, is the default newest-first view.
+	 *
+	 * @param array $request Sanitized request values.
+	 * @return array{orderby:string,order:string}
+	 */
+	public static function resolve_order( array $request ): array {
+		$orderby = (string) ( $request['orderby'] ?? '' );
+		if ( ! in_array( $orderby, [ 'url_pattern', 'asset_handle', 'created_at' ], true ) ) {
+			return [ 'orderby' => 'created_at', 'order' => 'desc' ];
+		}
+		return [
+			'orderby' => $orderby,
+			'order'   => 'asc' === ( $request['order'] ?? '' ) ? 'asc' : 'desc',
+		];
+	}
+
 	public function prepare_items(): void {
 		// Read per-page from the user's saved screen option (set via the Screen Options panel).
 		// Falls back to 10 if not set. Allowed values: 10, 20, 50.
@@ -217,12 +237,15 @@ class RulesListTable extends \WP_List_Table {
 			'asset_type'  => isset( $_REQUEST['asset_type'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['asset_type'] ) ) : '',
 			'group_id'    => isset( $_REQUEST['group_id'] ) ? intval( wp_unslash( $_REQUEST['group_id'] ) ) : 0,
 			'url_pattern' => isset( $_REQUEST['url_pattern'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['url_pattern'] ) ) : '',
+			'orderby'     => isset( $_REQUEST['orderby'] ) ? sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ) : '',
+			'order'       => isset( $_REQUEST['order'] ) ? sanitize_key( wp_unslash( $_REQUEST['order'] ) ) : '',
 		];
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		$filters = self::resolve_filters( $request );
+		$sort    = self::resolve_order( $request );
 
-		$result = RuleRepository::get_rules_filtered( array_filter( $filters ), $per_page, $page );
+		$result = RuleRepository::get_rules_filtered( array_filter( $filters ), $per_page, $page, $sort['orderby'], $sort['order'] );
 
 		$this->items = $result['rows'];
 		$this->set_pagination_args( [

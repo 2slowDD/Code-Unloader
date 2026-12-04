@@ -363,11 +363,29 @@ class RuleRepository {
 		return $stale;
 	}
 
-	/** Get rules filtered for admin list table. */
-	public static function get_rules_filtered( array $filters = [], int $per_page = 20, int $page = 1 ): array {
+	/**
+	 * Get rules filtered for admin list table.
+	 *
+	 * @param array  $filters  search, match_type, asset_type, device_type, group_id, url_pattern.
+	 * @param int    $per_page Rows per page.
+	 * @param int    $page     1-based page number.
+	 * @param string $orderby  url_pattern, asset_handle or created_at (anything else → created_at).
+	 * @param string $order    asc or desc (anything else → desc).
+	 */
+	public static function get_rules_filtered( array $filters = [], int $per_page = 20, int $page = 1, string $orderby = 'created_at', string $order = 'desc' ): array {
 		global $wpdb;
 
 		$offset = ( $page - 1 ) * $per_page;
+
+		// Sorting (1.4.13). Column names never enter the SQL text: each query has a
+		// fixed ORDER BY CASE template, and the allowlisted key is bound as a value.
+		// An inactive CASE binds '' and yields NULL for every row, so it orders
+		// nothing; the trailing newest-first terms are the default and tie-breaker.
+		$sort_key  = in_array( $orderby, [ 'url_pattern', 'asset_handle', 'created_at' ], true ) ? $orderby : 'created_at';
+		$sort_asc  = 'asc' === $order;
+		$text_asc  = ( 'created_at' !== $sort_key && $sort_asc ) ? $sort_key : '';
+		$text_desc = ( 'created_at' !== $sort_key && ! $sort_asc ) ? $sort_key : '';
+		$date_asc  = ( 'created_at' === $sort_key && $sort_asc ) ? 'asc' : '';
 
 		// Resolve filter values for static SQL templates.
 		// Optional filters use a bypass pattern: (%s = '' OR condition).
@@ -411,13 +429,17 @@ class RuleRepository {
 					   AND (%s = '' OR r.url_pattern = %s)
 					 GROUP BY r.url_pattern, r.match_type, r.asset_handle, r.asset_type,
 					          r.device_type, r.condition_type, r.condition_value, r.condition_invert
-					 ORDER BY MIN(r.created_at) DESC
+					 ORDER BY CASE %s WHEN 'url_pattern' THEN r.url_pattern WHEN 'asset_handle' THEN r.asset_handle END ASC,
+					          CASE %s WHEN 'url_pattern' THEN r.url_pattern WHEN 'asset_handle' THEN r.asset_handle END DESC,
+					          CASE WHEN %s = 'asc' THEN MIN(r.created_at) END ASC,
+					          MIN(r.created_at) DESC, MIN(r.id) DESC
 					 LIMIT %d OFFSET %d",
 					$search_bypass, $search_like, $search_like, $search_like,
 					$match_type, $match_type,
 					$asset_type, $asset_type,
 					$device_type, $device_type,
 					$url_pattern, $url_pattern,
+					$text_asc, $text_desc, $date_asc,
 					$per_page, $offset
 				)
 			);
@@ -459,13 +481,17 @@ class RuleRepository {
 					   AND (%s = '' OR r.asset_type = %s)
 					   AND (%s = '' OR r.device_type = %s)
 					   AND (%s = '' OR r.url_pattern = %s)
-					 ORDER BY r.created_at DESC
+					 ORDER BY CASE %s WHEN 'url_pattern' THEN r.url_pattern WHEN 'asset_handle' THEN r.asset_handle END ASC,
+					          CASE %s WHEN 'url_pattern' THEN r.url_pattern WHEN 'asset_handle' THEN r.asset_handle END DESC,
+					          CASE WHEN %s = 'asc' THEN r.created_at END ASC,
+					          r.created_at DESC, r.id DESC
 					 LIMIT %d OFFSET %d",
 					$search_bypass, $search_like, $search_like, $search_like,
 					$match_type, $match_type,
 					$asset_type, $asset_type,
 					$device_type, $device_type,
 					$url_pattern, $url_pattern,
+					$text_asc, $text_desc, $date_asc,
 					$per_page, $offset
 				)
 			);
@@ -503,7 +529,10 @@ class RuleRepository {
 					   AND (%s = '' OR r.asset_type = %s)
 					   AND (%s = '' OR r.device_type = %s)
 					   AND (%s = '' OR r.url_pattern = %s)
-					 ORDER BY r.created_at DESC
+					 ORDER BY CASE %s WHEN 'url_pattern' THEN r.url_pattern WHEN 'asset_handle' THEN r.asset_handle END ASC,
+					          CASE %s WHEN 'url_pattern' THEN r.url_pattern WHEN 'asset_handle' THEN r.asset_handle END DESC,
+					          CASE WHEN %s = 'asc' THEN r.created_at END ASC,
+					          r.created_at DESC, r.id DESC
 					 LIMIT %d OFFSET %d",
 					$gid,
 					$search_bypass, $search_like, $search_like, $search_like,
@@ -511,6 +540,7 @@ class RuleRepository {
 					$asset_type, $asset_type,
 					$device_type, $device_type,
 					$url_pattern, $url_pattern,
+					$text_asc, $text_desc, $date_asc,
 					$per_page, $offset
 				)
 			);

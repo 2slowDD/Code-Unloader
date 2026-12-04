@@ -13,8 +13,11 @@
 - **Re-saving an enabled group re-created its deleted rules.** `RuleRepository::update_group()` ran `activate_group_items()` whenever `enabled` was truthy, so an "enable" on an already-enabled group brought back every snapshot rule deleted from it and purged the whole page cache. (De)activation, the audit-log entry and the purge now run only when the stored `enabled` value actually changes. Snapshots surviving Delete Rule is unchanged (group-rule decoupling design): they return on a real off → on toggle.
 - **Stale group rows in the object cache.** `get_group()` caches `cdunloader_group_{id}`, but nothing deleted that key. `update_group()`, `delete_group()` and `delete_all_groups()` now drop it (and `delete_all_groups()` the per-group item lists too).
 
+- **Rules tab sortable headers did nothing.** `RulesListTable::get_sortable_columns()` offered URL / Handle / Date, but `RuleRepository::get_rules_filtered()` always ordered newest first. The sort now reaches all three query branches (All Groups, Ungrouped, one group) through a fixed `ORDER BY CASE` template with the allowlisted key bound as a value — no column name enters the SQL text. Allowlisted twice: `RulesListTable::resolve_order()` for the request, and inside `get_rules_filtered()` for any other caller. Newest first stays the default and the tie-breaker. `get_rules_filtered()` gains optional `$orderby` / `$order` parameters; the REST caller is unchanged.
+
 ### Tests
 
+- `tests/rules-sort-test.php` — request → sort mapping, every advertised sortable column honoured, the `prepare_items()` request path, and the finished SQL of all three branches; the same queries were also run on MariaDB 11.8 with `ONLY_FULL_GROUP_BY` and returned the expected order in 12 of 12 cases.
 - `tests/cache-purger-batch-test.php` — drives purges through the registered `shutdown` callbacks: per-URL dedupe, one clear-everything purge per batch, wildcard / cap → one full purge, re-scheduling after a flush.
 - `tests/group-enable-transition-test.php` — every (stored, requested) `enabled` pair against an in-memory `$wpdb`, plus the group cache entry.
 - Both guards mutation-checked: removing the transition guard, the cache delete, the batching, the Cloudflare call or the once-per-batch placement turns the matching test red.
