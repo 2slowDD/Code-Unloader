@@ -31,7 +31,7 @@ Read the review:
 = How it works =
 
 1. Open any frontend page while logged in as an administrator.
-2. Click **⚡ Assets** in the WordPress Admin Toolbar.
+2. To open the Code Unloader panel, click **⚡ Assets** in the WordPress Admin Toolbar or add `?wpcu` to the page URL and press Enter (e.g. `yourwebsite.com` → `yourwebsite.com?wpcu`). The URL shortcut works even when the toolbar is hidden.
 3. Find a CSS or JavaScript file and switch it off.
 4. Choose where the rule should apply: an exact URL, wildcard pattern, regular expression, device type, or condition.
 5. Save the rule, clear page cache if needed, and test the page.
